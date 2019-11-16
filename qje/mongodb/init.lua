@@ -1,20 +1,15 @@
 -- remixed qje.mongo driver
+-- MongoDB API
 -- Fiathux Su
 -- 2019-11-16
 
 local _modname_ = (...)
+local _cond = require(_modname_ .. ".condition")
+local _mongourl = require(_modname_ .. ".url")
 
--- bson API
-local remix_bson = {}
+local _M = {}
 
--- encoder
-function remix_bson.enc()
+function _M.connect(conn_config)
 end
 
--- decoder
-function remix_bson.dec()
-end
-
--- create object ID
-function remix_bson.objcetid()
-end
+return _M
