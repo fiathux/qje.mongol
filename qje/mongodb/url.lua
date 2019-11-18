@@ -7,6 +7,8 @@ local _modname_ = (...):match("(.*)%..-")
 
 local _f = require("functional")
 
+local urldec = ngx.unescape_uri
+
 -- default MongoDB connect port
 local default_mongo_port = 27017
 
@@ -24,32 +26,32 @@ local url_parse = {
         if m then
             local usr = m:match("^([^:]*):")
             if usr and usr ~= "" then
-                p.user = usr
+                p.user = urldec(usr)
                 local pwd = m:sub(#usr + 2)
                 if pwd and pwd ~= "" then
-                    p.passwd = pwd
+                    p.passwd = urldec(pwd)
                 end
             else
-                p.usr = m
+                p.usr = urldec(m)
             end
             return p, s:sub(#m + 2)
         end
-        return nil
+        return p, s
     end,
     function (p, s) -- parse host
-        local m = s:match("([^/]+)")
+        local m = s:match("^([^/%?]+)")
         if m then
             local hosts = _f.list(_f.filter(_f.badlz(_f.split, function(fhost)
                 -- splite host and port
                 local mh = fhost:match("([^:]+):")
                 if mh then
                     return {
-                        host = mh,
-                        port = tonumber(fhost:sub(#mh + 2)),
+                        host = urldec(mh),
+                        port = tonumber(urldec(fhost:sub(#mh + 2))),
                     }
                 end
                 return {
-                    host = fhost,
+                    host = urldec(fhost),
                     port = default_mongo_port,
                 }
             end)))(m, ",")
@@ -57,14 +59,39 @@ local url_parse = {
                 p.hosts = hosts
                 return p, s:sub(#m + 1)
             end
+            return nil
         end
         return nil
     end,
     function (p, s) -- parse db
-        -- TODO: parse db
+        local m = s:match("^/([^/%?]+)")
+        if m then
+            p.dbname = urldec(m)
+            return p, s:sub(#m + 2)
+        elseif s:match("^/") then
+            return p, s:sub(2)
+        end
+        return p, s
     end,
     function (p, s) -- parse parameter
-        -- TODO: parse parameter
+        if s == "" then
+            return p
+        end
+        local m = s:match("^%?(.+)$")
+        if m then
+            p.parameter = _f.foreach(function(r, v)
+                r[v.k] = v.v
+                return r
+            end, {}, _f.badlz(_f.split, function(exp)
+                local expm = exp:match("^([^=]+)=")
+                if expm then
+                    return {k = urldec(expm), v = urldec(exp:sub(#expm + 2))}
+                end
+                return {k = urldec(exp), v = ""}
+            end))(m, "&")
+            return p
+        end
+        return nil
     end
 }
 
@@ -72,7 +99,21 @@ local _M = {}
 
 -- split mongodb URL
 function _M.parse(url)
-    
+    local ret = _f.foreach(function(r, f)
+        if r.fail then
+            return nil
+        end
+        local p, s = f(r.p, r.s)
+        if not p then
+            return {fail = true}
+        end
+        r.p, r.s = p, s
+        return r
+    end, {p = {parameter = {}}, s = url}, _f.ival)(url_parse)
+    if ret.fail then
+        return nil
+    end
+    return ret.p
 end
 
 --[[

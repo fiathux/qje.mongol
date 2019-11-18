@@ -5,7 +5,6 @@
 
 local _modname_ = (...)
 local _cond = require(_modname_ .. ".condition")
-local _mongourl = require(_modname_ .. ".url")
 
 local _M = {}
 
