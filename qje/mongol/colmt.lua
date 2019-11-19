@@ -261,14 +261,20 @@ function colmethods:drop()
     return 1
 end
 
-function colmethods:find(query, returnfields, num_each_query)
-    num_each_query = num_each_query or 100
+--function colmethods:find(query, returnfields,num_each_query)
+function colmethods:find(query, returnfields, args)
+    --[[num_each_query = num_each_query or 100
     if num_each_query == 1 then
         return nil, "num_each_query must larger than 1"
-    end
-
+    end]]
     query = {["$query"] = query};
-    return new_cursor(self, query, returnfields, num_each_query)
+    if args.oreder_list then
+        query["$orderby"] = oreder_list
+    end
+    local limit = args.limit or 0
+    local skip = args.skip or 0
+    --return new_cursor(self, query, returnfields, num_each_query)
+    return new_cursor(self, query, returnfields, limit, skip)
 end
 
 function colmethods:find_one(query, returnfields)

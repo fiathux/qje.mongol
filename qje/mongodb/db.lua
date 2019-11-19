@@ -5,6 +5,48 @@
 
 local _modname_ = (...):match("(.*)%..-")
 
-local _M = {}
+local _mongo_collref = require(_modname_ .. "coll")
 
-return _M
+local db_meta_assit = {}
+local db_meta = {}
+
+-- database element index
+function db_meta.__index(self, name)
+    if not name or name == "" or name:sub(1,1) == "_" then
+        return nil
+    end
+    if db_meta_index[name] then
+        return db_meta_assit[name]
+    elseif rawget(self, name) then
+        return rawget(self, name)
+    end
+    local dbref = rawget(self, "_db")
+    local collobj = _mongo_collref.create(name, dbref)
+    rawset(self, name, collobj)
+    return collobj
+end
+
+-- force get collection reference
+function db_meta.__call(self, name)
+    local dbref = rawget(self, "_db")
+    return _mongo_collref.create(name, dbref)
+end
+
+-- list collections
+function db_meta_assit:collections()
+    local cli = rawget(self, "_conn")
+    return cli:list()
+end
+
+-- get grid fs
+-- function db_meta_assit:gridfs(name)
+-- end
+
+-- create database object
+function db_meta.create(dbname, conn)
+    local dbref = conn:new_db_handle(dbname)
+    local ret = {_db = dbref, _conn = conn}
+    setmetatable(ret, db_meta)
+end
+
+return db_meta

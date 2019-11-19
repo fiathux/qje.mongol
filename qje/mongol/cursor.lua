@@ -8,7 +8,8 @@ local strformat = string.format
 local cursor_methods = { }
 local cursor_mt = { __index = cursor_methods }
 
-local function new_cursor(col, query, returnfields, num_each_query)
+--local function new_cursor(col, query, returnfields, num_each_query)
+local function new_cursor(col, query, returnfields, limit, skip)
     return setmetatable ( {
             col = col ;
             query = query ;
@@ -22,7 +23,7 @@ local function new_cursor(col, query, returnfields, num_each_query)
             limit_n = 0;
             skip_n = 0;            
 
-            num_each = num_each_query;
+            --num_each = num_each_query;
         } , cursor_mt )
 end
 
@@ -48,14 +49,14 @@ function cursor_methods:skip(n)
     self.skip_n = n;
 end
 
-function cursor_methods:sort(sort_list)
+--[=[function cursor_methods:sort(sort_list)
     --[[sort = {};
     for k, v in ipairs(sort_list) do
         sort[k - 1] = v;
     end
     ]]--
     self.query["$orderby"] = sort_list;
-end
+end]=]
 
 
 

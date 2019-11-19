@@ -5,9 +5,17 @@
 
 local _modname_ = (...):match("(.*)%..-")
 
+-- import common packages
 local _f = require("functional")
-
+-- import component from current package
 local _mongourl = require(_modname_ .. ".url")
+local _mongo_dbref = require(_modname_ .. "db")
+
+local auth_functions = {
+    ["SCRAM-SHA-1"] = function(dbobj, usr, pwd)
+        return dbobj:auth_scram_sha1(usr, pwd)
+    end,
+}
 
 --[[
     MongoDB Connector require initizlize from a URL config table. generally it
@@ -25,17 +33,50 @@ local _mongourl = require(_modname_ .. ".url")
                         empty
             avaliable fields:
             - replicaSet        replica set name (prepare for future)
+            - connectTimeoutMS  set connect/read/write timeout in millisec
+            - socketTimeoutMS   same as connectTimeoutMS
             - maxPoolSize       max connect pool size
             - maxIdleTimeMS     max number of millisec that connect keepalive
             - authSource        associated databse name for authentication
             - authMechanism     only supported "SCRAM-SHA-1"
 ]]
 
-local conn_meta_index = {}
-local conn_meta = {__index = conn_meta_index}
+local conn_meta_assit = {}
+local conn_meta = {}
+
+-- connection element index
+function conn_meta.__index(self, name)
+    if not name or name == "" or name:sub(1,1) == "_" then
+        return nil
+    end
+    if conn_meta_index[name] then
+        return conn_meta_index[name]
+    elseif rawget(self, name) then
+        return rawget(self, name)
+    end
+    local cli = rawget(self, "_conn")
+    local dbref = _mongo_dbref.create(name, cli)
+    rawset(self, name, dbref)
+    return dbref
+end
+
+-- force get database reference
+function conn_meta.__call(self, name)
+    local cli = rawget(self, "_conn")
+    return _mongo_dbref.create(name, cli)
+end
+
+-- get database list
+function conn_meta_assit:databases()
+    local cli = rawget(self, "_conn")
+    return cli:databases()
+end
+
+local clust_meta_index = {}
+local clust_meta = {__index = conn_meta_index}
 
 -- create new connect object apply "conn_meta" metatable
-function conn_meta.new_connect(cfgobj)
+function clust_meta.new_connect(cfgobj)
     if not cfgobj.hosts then
         return nil, "invalid connect config, "..
             "require at lest one hostname for connect"
@@ -56,11 +97,75 @@ function conn_meta.new_connect(cfgobj)
         _user = cfgobj.user,
         _pwd = cfgobj.passwd,
         _replica_set = cfgobj.parameter.replicaSet,
+        _socket_timeout = tonumber(cfgobj.parameter.connectTimeoutMS or
+            cfgobj.parameter.socketTimeoutMS) or 1000,
         _max_pool_size = tonumber(cfgobj.maxPoolSize) or 100,
         _max_idle_time_ms = tonumber(cfgobj.maxIdleTimeMS) or 60000,
-        _auth_source = cfgobj.authSource,
+        _auth_source = cfgobj.authSource or "admin",
         _auth_mechanism = "SCRAM-SHA-1",
     }
+    return setmetatable(ret, clust_meta)
+end
+
+-- create new mongo connect
+function clust_meta_index:connect()
+    local conn = qje.mongol:new()
+    local fhost
+    if self._replica_set then   -- for replica
+        fhost = self._hosts[1]
+    else    -- for cluster
+        local idx = (math.floor(ngx.now() * 1000) % #fhost) + 1
+        local fhost = self._hosts[idx]
+    end
+    local ok, err = conn:connect(fhost.host, fhost.port)
+    if not ok then
+        return nil, err
+    end
+    -- process reuse
+    local times, err = conn:get_reused_times()
+    if not times then
+        conn:set_timeout(self._socket_timeout)
+        conn:set_keepalive(self._max_idle_time_ms, self._max_pool_size)
+    end
+    -- check master
+    local ismst, hosts = conn:ismaster()
+    if ismst == nil then
+        return nil, tostring(hosts) -- as error msg
+    end
+    if not ismst then
+        local newconn, err = conn:getprimary()
+        if not newconn then
+            return nil, err
+        end
+        local times, err = newconn:get_reused_times()
+        if not times then
+            newconn:set_timeout(self._socket_timeout)
+            newconn:set_keepalive(self._max_idle_time_ms, self._max_pool_size)
+            conn = newconn
+        end
+        -- test connect
+        local ismst, hosts = conn:ismaster()
+        if ismst == nil then
+            return nil, tostring(hosts)
+        end
+    end
+    -- authorization
+    if self._user then
+        local authfunc = auth_functions[self._auth_mechanism]
+        if not authfunc then
+            return nil, "Invalid authorization mechanism"
+        end
+        local authdb =  conn:new_db_handle(self._auth_source)
+        local ok, err = authfunc(authdb, self._user, self._pwd or "")
+        if not ok then
+            return nil, err
+        end
+    end
+    -- export connection
+    return setmetatable({
+        _conn = conn,
+        _clust = self,
+    }, conn_meta)
 end
 
 local _M = {}
