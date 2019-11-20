@@ -10,22 +10,24 @@ local cursor_meta = {}
 -- collection methods table
 local coll_meta_index = {}
 
-function coll_meta_index.count(cond_proc)
+function coll_meta_index:count(cond_proc)
+
 end
 
-function coll_meta_index.find(cond_proc, field_list)
+function coll_meta_index:find(cond_proc, field_list)
+   --self._coll:find
 end
 
-function coll_meta_index.find_one(cond_proc, field_list, options)
+function coll_meta_index:find_one(cond_proc, field_list, options)
 end
 
-function coll_meta_index.delete(cond_proc)
+function coll_meta_index:delete(cond_proc)
 end
 
-function coll_meta_index.update(cond_proc, options)
+function coll_meta_index:update(cond_proc, options)
 end
 
-function coll_meta_index.insert(datalist, options)
+function coll_meta_index:insert(datalist, options)
 end
 
 --[[function coll_meta_index.drop(datalist)

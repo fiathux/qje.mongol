@@ -20,8 +20,8 @@ local function new_cursor(col, query, returnfields, limit, skip)
 
             done = false ;
             i = 0;
-            limit_n = 0;
-            skip_n = 0;            
+            limit_n = limit;
+            skip_n = skip;
 
             --num_each = num_each_query;
         } , cursor_mt )
