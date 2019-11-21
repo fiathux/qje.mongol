@@ -5,29 +5,83 @@
 
 local _modname_ = (...):match("(.*)%..-")
 
-local cursor_meta = {}
+local _cond = require(_modname_..".condition").exp
 
 -- collection methods table
 local coll_meta_index = {}
 
+-- count
 function coll_meta_index:count(cond_proc)
-
+    local cond = cond_proc(_cond())()
+    return self._coll:count(cond)
 end
 
-function coll_meta_index:find(cond_proc, field_list)
-   --self._coll:find
+-- query
+function coll_meta_index:find(cond_proc, field_list, options)
+   local cond = cond_proc(_cond())()
+   local export = function()
+       local cur = self._coll:find(cond, field_list, options)
+       return function()
+           return cur:next()
+       end
+   end
 end
 
-function coll_meta_index:find_one(cond_proc, field_list, options)
+-- query one
+function coll_meta_index:find_one(cond_proc, field_list)
+    local cond = cond_proc(_cond())()
+    return self._coll:find_one(cond, field_list)
 end
 
-function coll_meta_index:delete(cond_proc)
+-- delete
+function coll_meta_index:delete(cond_proc, options)
+    local cond = cond_proc(_cond())()
+    local verify = 1
+    local single = 0
+    if options then
+        if options.verify == false then
+            verify = 0
+        end
+        if options.single == true then
+            single = 1
+        end
+    end
+    return self._coll:delete(cond, single, verify)
 end
 
-function coll_meta_index:update(cond_proc, options)
+-- update
+function coll_meta_index:update(cond_proc, upd, options)
+    local cond = cond_proc(_cond())()
+    local verify = 1
+    local multi = 1
+    local upsert = 0
+    if options then
+        if options.verify == false then
+            verify = 0
+        end
+        if options.single == true then
+            multi = 0
+        end
+        if options.upsert == true then
+            upsert = 1
+        end
+    end
+    return self._coll:update(cond, upd, upsert, single, verify)
 end
 
+-- insert
 function coll_meta_index:insert(datalist, options)
+    local verify = 1
+    local ignore_err = 0
+    if options then
+        if options.verify == false then
+            verify = 0
+        end
+        if options.ignore_err == true then
+            ignore_err = 1
+        end
+    end
+    return self._coll:insert(datalist, ignore_err, verify)
 end
 
 --[[function coll_meta_index.drop(datalist)

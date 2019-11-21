@@ -268,11 +268,15 @@ function colmethods:find(query, returnfields, args)
         return nil, "num_each_query must larger than 1"
     end]]
     query = {["$query"] = query};
-    if args.oreder_list then
-        query["$orderby"] = oreder_list
+    local limit
+    local skip
+    if args then
+        if args.orederby then
+            query["$orderby"] = args.orederby
+        end
+        limit = args.limit or 0
+        skip = args.skip or 0
     end
-    local limit = args.limit or 0
-    local skip = args.skip or 0
     --return new_cursor(self, query, returnfields, num_each_query)
     return new_cursor(self, query, returnfields, limit, skip)
 end
