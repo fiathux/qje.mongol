@@ -6,6 +6,7 @@
 local _modname_ = (...):match("(.*)%..-")
 
 local _cond = require(_modname_..".condition").exp
+local _f = require("functional")
 
 -- collection methods table
 local coll_meta_index = {}
@@ -19,10 +20,18 @@ end
 -- query
 function coll_meta_index:find(cond_proc, field_list, options)
    local cond = cond_proc(_cond())()
-   local export = function()
-       local cur = self._coll:find(cond, field_list, options)
+   local argopt
+   if options then
+       argopt = {limit = 0, skip = 0}
+       if options.orderby then argopt.orderby = options.orderby end
+       if options.limit then argopt.limit = options.limit end
+       if options.skip then argopt.skip = options.skip end
+   end
+   local cur = self._coll:find(cond, field_list, options)
+   return function()
        return function()
-           return cur:next()
+           local _, val = cur:next()
+           return val
        end
    end
 end
@@ -91,7 +100,7 @@ end]]
 local coll_meta = {__index=coll_meta_index}
 
 function coll_meta.create(name, dbref)
-    local collref = dbref.get_col(name)
+    local collref = dbref:get_col(name)
     local ret = { _coll = collref, _db = dbref }
     return setmetatable(ret, coll_meta)
 end

@@ -5,7 +5,8 @@
 
 local _modname_ = (...):match("(.*)%..-")
 
-local _mongo_collref = require(_modname_ .. "coll")
+local _mongo_collref = require(_modname_ .. ".coll")
+local _f = require("functional")
 
 local db_meta_assit = {}
 local db_meta = {}
@@ -15,7 +16,7 @@ function db_meta.__index(self, name)
     if not name or name == "" or name:sub(1,1) == "_" then
         return nil
     end
-    if db_meta_index[name] then
+    if db_meta_assit[name] then
         return db_meta_assit[name]
     elseif rawget(self, name) then
         return rawget(self, name)
@@ -34,8 +35,19 @@ end
 
 -- list collections
 function db_meta_assit:collections()
-    local cli = rawget(self, "_conn")
-    return cli:list()
+    local dbref = rawget(self, "_db")
+    local cur, err = dbref:listcollections()
+    if not cur then
+        return nil, err
+    end
+    local cur_iter = function()
+        return cur:next()
+    end
+    --print("CC: "..tostring(cur:next()))
+    return _f.list(_f.badlz(cur.pairs, function(v, n)
+        print(v)
+        print(n)
+    end))(cur)
 end
 
 -- get grid fs
@@ -46,7 +58,7 @@ end
 function db_meta.create(dbname, conn)
     local dbref = conn:new_db_handle(dbname)
     local ret = {_db = dbref, _conn = conn}
-    setmetatable(ret, db_meta)
+    return setmetatable(ret, db_meta)
 end
 
 return db_meta

@@ -9,7 +9,7 @@ local _modname_ = (...):match("(.*)%..-")
 local _f = require("functional")
 -- import component from current package
 local _mongourl = require(_modname_ .. ".url")
-local _mongo_dbref = require(_modname_ .. "db")
+local _mongo_dbref = require(_modname_ .. ".db")
 
 local auth_functions = {
     ["SCRAM-SHA-1"] = function(dbobj, usr, pwd)
@@ -49,8 +49,8 @@ function conn_meta.__index(self, name)
     if not name or name == "" or name:sub(1,1) == "_" then
         return nil
     end
-    if conn_meta_index[name] then
-        return conn_meta_index[name]
+    if conn_meta_assit[name] then
+        return conn_meta_assit[name]
     elseif rawget(self, name) then
         return rawget(self, name)
     end
@@ -73,7 +73,7 @@ function conn_meta_assit:databases()
 end
 
 local clust_meta_index = {}
-local clust_meta = {__index = conn_meta_index}
+local clust_meta = {__index = clust_meta_index}
 
 -- create new connect object apply "conn_meta" metatable
 function clust_meta.new_connect(cfgobj)
@@ -114,8 +114,8 @@ function clust_meta_index:connect()
     if self._replica_set then   -- for replica
         fhost = self._hosts[1]
     else    -- for cluster
-        local idx = (math.floor(ngx.now() * 1000) % #fhost) + 1
-        local fhost = self._hosts[idx]
+        local idx = (math.floor(ngx.now() * 1000) % #self._hosts) + 1
+        fhost = self._hosts[idx]
     end
     local ok, err = conn:connect(fhost.host, fhost.port)
     if not ok then
@@ -180,7 +180,7 @@ function _M.create(conf)
     else
         return nil, "invalid connect config"
     end
-    return conn_meta.new_connect(confobj)
+    return clust_meta.new_connect(confobj)
 end
 
 return _M

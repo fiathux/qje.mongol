@@ -20,8 +20,9 @@ local function new_cursor(col, query, returnfields, limit, skip)
 
             done = false ;
             i = 0;
-            limit_n = limit;
-            skip_n = skip;
+            buf_i = 0;
+            limit_n = limit or 0;
+            skip_n = skip or 0;
 
             --num_each = num_each_query;
         } , cursor_mt )
@@ -62,16 +63,18 @@ end]=]
 
 function cursor_methods:next()
     if self.limit_n > 0 and self.i >= self.limit_n then return nil end
-
-    local v = self.results [ self.i + 1 ]
+    local v = self.results [ self.buf_i + 1 ]
     if v ~= nil then
         self.i = self.i + 1
-        self.results [ self.i ] = nil
+        self.buf_i = self.buf_i + 1
+        --self.results [ self.i ] = nil
         return self.i , v
     end
 
+    print(self.i)
     if self.done then return nil end
 
+    print("Paging")
     local t
     if not self.id then
         self.id, self.results, t = self.col:query(self.query, 
@@ -79,15 +82,18 @@ function cursor_methods:next()
         if self.id == "\0\0\0\0\0\0\0\0" then
             self.done = true
         end
+        print(#self.results)
     else
         self.id, self.results, t = self.col:getmore(self.id, 
-                        self.limit_n, self.skip_n)
+                        self.limit_n, self.i)
         if self.id == "\0\0\0\0\0\0\0\0" then
             self.done = true
         elseif t.CursorNotFound then
             self.id = false
         end
+        print(#self.results)
     end
+    self.buf_i = 0
     return self:next ( )
 end
 
