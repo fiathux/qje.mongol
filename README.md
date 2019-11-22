@@ -49,6 +49,10 @@ collection 对象目前已经初步支持 CRUD 所必须的操作命令。
 ### 生成 cluster 对象
 
 ```lua
+-- 目前高级 API 对 qje.mongol 和全局命名空间有强依赖，必须确保这些东西预先正确加载
+qje = {}
+local restymongol = require("qje.mongol")
+
 local mongo = require("qje.mongodb")
 local cluster = mongo.cluster("mongodb://your_name:your_passwd@your_host/?parameters")
 ```
