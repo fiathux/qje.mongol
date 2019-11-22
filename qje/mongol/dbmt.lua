@@ -25,13 +25,17 @@ function dbmethods:cmd(q)
     elseif r[1].ok == 0 then -- Failure
         return nil , r[1].errmsg , r[1] , t
     else
-        return r[1]
+        return r[1], c_id, r
     end
 end
 
 function dbmethods:listcollections ( )
-    local col = self:get_col("system.namespaces")
-    return col:find( { } )
+    local doc, err = self:cmd({listCollections = 1, nameOnly = true})
+    if not doc then return nil, err end
+    -- local cid = err
+    -- print("CID: "..tostring(cid))
+    -- TODO: check cursorID for next
+    return doc.cursor.firstBatch
 end
 
 function dbmethods:dropDatabase ( )

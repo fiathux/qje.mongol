@@ -71,10 +71,8 @@ function cursor_methods:next()
         return self.i , v
     end
 
-    print(self.i)
     if self.done then return nil end
 
-    print("Paging")
     local t
     if not self.id then
         self.id, self.results, t = self.col:query(self.query, 
@@ -82,7 +80,6 @@ function cursor_methods:next()
         if self.id == "\0\0\0\0\0\0\0\0" then
             self.done = true
         end
-        print(#self.results)
     else
         self.id, self.results, t = self.col:getmore(self.id, 
                         self.limit_n, self.i)
@@ -91,7 +88,6 @@ function cursor_methods:next()
         elseif t.CursorNotFound then
             self.id = false
         end
-        print(#self.results)
     end
     self.buf_i = 0
     return self:next ( )

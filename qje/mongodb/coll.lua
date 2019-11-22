@@ -19,19 +19,22 @@ end
 
 -- query
 function coll_meta_index:find(cond_proc, field_list, options)
-   local cond = cond_proc(_cond())()
-   local argopt
-   if options then
-       argopt = {limit = 0, skip = 0}
-       if options.orderby then argopt.orderby = options.orderby end
-       if options.limit then argopt.limit = options.limit end
-       if options.skip then argopt.skip = options.skip end
-   end
-   local cur = self._coll:find(cond, field_list, options)
    return function()
+       local cond = cond_proc(_cond())()
+       local argopt
+       if options then
+           argopt = {limit = 0, skip = 0}
+           if options.orderby then argopt.orderby = options.orderby end
+           if options.limit then argopt.limit = options.limit end
+           if options.skip then argopt.skip = options.skip end
+       end
+       local cur = self._coll:find(cond, field_list, options)
+       -- export
        return function()
-           local _, val = cur:next()
-           return val
+            local i, val = cur:next()
+            if i then
+                return {i, val}
+            end
        end
    end
 end
@@ -75,7 +78,7 @@ function coll_meta_index:update(cond_proc, upd, options)
             upsert = 1
         end
     end
-    return self._coll:update(cond, upd, upsert, single, verify)
+    return self._coll:update(cond, upd, upsert, multi, verify)
 end
 
 -- insert

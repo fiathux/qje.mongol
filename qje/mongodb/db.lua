@@ -36,18 +36,11 @@ end
 -- list collections
 function db_meta_assit:collections()
     local dbref = rawget(self, "_db")
-    local cur, err = dbref:listcollections()
-    if not cur then
-        return nil, err
-    end
-    local cur_iter = function()
-        return cur:next()
-    end
-    --print("CC: "..tostring(cur:next()))
-    return _f.list(_f.badlz(cur.pairs, function(v, n)
-        print(v)
-        print(n)
-    end))(cur)
+    local collret = dbref:listcollections()
+    return _f.foreach(function(r, k, v)
+        r[tonumber(k)+1] = v
+        return r
+    end, {}, pairs)(collret)
 end
 
 -- get grid fs
