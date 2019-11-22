@@ -142,6 +142,8 @@ function clust_meta_index:connect()
             newconn:set_timeout(self._socket_timeout)
             newconn:set_keepalive(self._max_idle_time_ms, self._max_pool_size)
             conn = newconn
+        else
+            conn = newconn
         end
         -- test connect
         local ismst, hosts = conn:ismaster()

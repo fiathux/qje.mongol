@@ -28,16 +28,32 @@ local function parse_host ( str )
     return host , port
 end
 
-function connmethods:getprimary ( searched )
+function connmethods:getprimary ( searched, crcle )
     searched = searched or { [ self.host .. ":" .. self.port ] = true }
+    crcle = crcle or 0
+    if crcle > 10 then
+        return nil, "No master server found, search step limited"
+    end
 
     local db = self:new_db_handle("admin")
     local r, err = db:cmd({ ismaster = true })
     if not r then
         return nil, "query admin failed: "..err
-    elseif r.ismaster then return self 
+    elseif r.ismaster then return self
+    elseif r.primary then
+        local host, port = parse_host(r.primary)
+        local conn = new()
+        local ok, err = conn:connect(host, port)
+        if not ok then
+            return nil, "connect failed: "..err..v
+        end
+        local found = conn:getprimary(searched, crcle + 1)
+        if found then
+            return found
+        end
     else
-        for i , v in ipairs ( r.hosts ) do
+        for i , v in pairs ( r.hosts ) do
+            print(v)
             if not searched[v] then
                 searched[v] = true
                 local host, port = parse_host(v)
@@ -47,7 +63,7 @@ function connmethods:getprimary ( searched )
                     return nil, "connect failed: "..err..v
                 end
 
-                local found = conn:getprimary(searched)
+                local found = conn:getprimary(searched, crcle + 1)
                 if found then
                     return found
                 end
