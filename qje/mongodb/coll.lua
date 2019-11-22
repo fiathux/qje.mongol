@@ -11,16 +11,27 @@ local _f = require("functional")
 -- collection methods table
 local coll_meta_index = {}
 
+-- make condition
+local function mkcondition(cond_proc)
+    if type(cond_proc) == "table" then
+        return cond_proc
+    end
+    if not cond_proc then
+        return {}
+    end
+    return cond_proc(_cond())()
+end
+
 -- count
 function coll_meta_index:count(cond_proc)
-    local cond = cond_proc(_cond())()
+    local cond = mkcondition(cond_proc)
     return self._coll:count(cond)
 end
 
 -- query
 function coll_meta_index:find(cond_proc, field_list, options)
    return function()
-       local cond = cond_proc(_cond())()
+       local cond = mkcondition(cond_proc)
        local argopt
        if options then
            argopt = {limit = 0, skip = 0}
@@ -33,7 +44,7 @@ function coll_meta_index:find(cond_proc, field_list, options)
        return function()
             local i, val = cur:next()
             if i then
-                return {i, val}
+                return i, val
             end
        end
    end
@@ -41,13 +52,13 @@ end
 
 -- query one
 function coll_meta_index:find_one(cond_proc, field_list)
-    local cond = cond_proc(_cond())()
+    local cond = mkcondition(cond_proc)
     return self._coll:find_one(cond, field_list)
 end
 
 -- delete
 function coll_meta_index:delete(cond_proc, options)
-    local cond = cond_proc(_cond())()
+    local cond = mkcondition(cond_proc)
     local verify = 1
     local single = 0
     if options then
@@ -63,7 +74,7 @@ end
 
 -- update
 function coll_meta_index:update(cond_proc, upd, options)
-    local cond = cond_proc(_cond())()
+    local cond = mkcondition(cond_proc)
     local verify = 1
     local multi = 1
     local upsert = 0
