@@ -54,7 +54,7 @@ qje = {}
 local restymongol = require("qje.mongol")
 
 local mongo = require("qje.mongodb")
-local cluster = mongo.cluster("mongodb://your_name:your_passwd@your_host/?parameters")
+local cluster = mongo.cluster("mongodb://your_name:your_passwd@your_host/default_db?parameters")
 ```
 
 除了使用 Mongo URI，cluster 也可以使用一个 table 进行初始化，他们包含如下字段：
@@ -62,6 +62,7 @@ local cluster = mongo.cluster("mongodb://your_name:your_passwd@your_host/?parame
 - hosts : Mongo 主机的列表，每个列表单元的格式为 `{host=your_host, port=connect_port}`
 - user : （可选）登陆用户名
 - passwd : （可选）登陆用户名
+- dbname : （可选）默认 database 名称
 - parameter : (可选) MongoDB 规定的一些标准连接参数
 
 parameter 目前支持如下参数：
@@ -94,6 +95,9 @@ local db = conn.your_db_name
 ```lua
 -- 可以支持任何合法的 database 名称
 local db = conn("your_db_name")
+
+-- 获得默认 database
+local db = conn()
 ```
 
 ### 获得 collection 对象

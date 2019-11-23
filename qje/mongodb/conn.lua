@@ -62,6 +62,13 @@ end
 
 -- force get database reference
 function conn_meta.__call(self, name)
+    if not name then
+        if self._clust._dft_db then
+            name = self._clust._dft_db
+        else
+            return nil
+        end
+    end
     local cli = rawget(self, "_conn")
     return _mongo_dbref.create(name, cli)
 end

@@ -53,7 +53,6 @@ function connmethods:getprimary ( searched, crcle )
         end
     else
         for i , v in pairs ( r.hosts ) do
-            print(v)
             if not searched[v] then
                 searched[v] = true
                 local host, port = parse_host(v)
