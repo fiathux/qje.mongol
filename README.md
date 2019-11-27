@@ -23,7 +23,7 @@ qje.mongodb 重新进行上层封装以实现一下目标：
 1. 高内聚结构，上层 API 有高度的封装独立性，并且将逐渐取代 qje.mongol 使用的全
 局成员
 1. 更加统一的接口形式和更加简洁的调用
-1. 自动连接池管理和主从切换
+1. 自动接驳连接池和和自动主从切换
 1. 使用 MongoDB 风格 URI 连接
 1. 链式语法的 query 条件生成器
 
@@ -71,6 +71,7 @@ parameter 目前支持如下参数：
 - socketTimeoutMS : 读写 Mongo 的超时时间
 - maxPoolSize : 连接池最大连接数，默认值为100
 - waitQueueMultiple : 连接池满后的最大等待队列，默认值为100
+- maxIdleTimeMS : 连接在连接池内的最大生命周期，默认为60000
 - authSource : 认证源 databse，默认为 admin
 - authMechanism : 认证加密方式，目前只支持 "SCRAM-SHA-1"
 
@@ -82,6 +83,21 @@ if not conn then
   -- process error
 end
 ```
+
+### 回收 Mongo 连接
+
+```lua
+local conn, err = cluster:set_keepalive()
+if not conn then
+  -- process error
+end
+```
+
+该方法主要针对连接池，由于 OpenResty 的机制，连接只有在用完后才能装入连接池，因
+此需要调用该方法来实现连接复用。
+
+如果只是希望连接自动 close，不加入连接池，则无需调用该方法，会话结束后让
+OpenResty 自己回收连接即可。
 
 ### 获得 database 对象
 
