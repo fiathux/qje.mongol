@@ -68,9 +68,9 @@ local cluster = mongo.cluster("mongodb://your_name:your_passwd@your_host/default
 parameter 目前支持如下参数：
 
 - connectTimeoutMS : 连接或读写 Mongo 的超时时间（毫秒），默认设置为1000
-- socketTimeoutMS : 读写 Mongo 的超时时间，当前系统中它与 connectTimeoutMS 等同
+- socketTimeoutMS : 读写 Mongo 的超时时间
 - maxPoolSize : 连接池最大连接数，默认值为100
-- maxIdleTimeMS : 连接池中闲置连接最长生存时间（毫秒），默认为60000
+- waitQueueMultiple : 连接池满后的最大等待队列，默认值为100
 - authSource : 认证源 databse，默认为 admin
 - authMechanism : 认证加密方式，目前只支持 "SCRAM-SHA-1"
 

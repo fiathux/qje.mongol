@@ -43,7 +43,7 @@ function connmethods:getprimary ( searched, crcle )
     elseif r.primary then
         local host, port = parse_host(r.primary)
         local conn = new()
-        local ok, err = conn:connect(host, port)
+        local ok, err = conn:connect(host, port, self.connops)
         if not ok then
             return nil, "connect failed: "..err..v
         end
@@ -57,7 +57,7 @@ function connmethods:getprimary ( searched, crcle )
                 searched[v] = true
                 local host, port = parse_host(v)
                 local conn = new()
-                local ok, err = conn:connect(host, port)
+                local ok, err = conn:connect(host, port, self.connops)
                 if not ok then
                     return nil, "connect failed: "..err..v
                 end
@@ -103,6 +103,15 @@ function connmethods:set_timeout(timeout)
     return sock:settimeout(timeout)
 end
 
+function connmethods:set_timeouts(connect_timeout, send_timeout, read_timeout)
+    local sock = self.sock
+    if not sock then
+        return nil, "not initialized"
+    end
+
+    return sock:settimeouts(connect_timeout, send_timeout, read_timeout)
+end
+
 function connmethods:set_keepalive(...)
     local sock = self.sock
     if not sock then
@@ -121,12 +130,13 @@ function connmethods:get_reused_times()
     return sock:getreusedtimes()
 end
 
-function connmethods:connect(host, port)
+function connmethods:connect(host, port, ops)
     self.host = host or self.host
     self.port = port or self.port
+    self.connops = ops
     local sock = self.sock
 
-    return sock:connect(self.host, self.port)
+    return sock:connect(self.host, self.port, self.connops)
 end
 
 function connmethods:close()

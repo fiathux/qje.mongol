@@ -36,7 +36,7 @@ local auth_functions = {
             - connectTimeoutMS  set connect/read/write timeout in millisec
             - socketTimeoutMS   same as connectTimeoutMS
             - maxPoolSize       max connect pool size
-            - maxIdleTimeMS     max number of millisec that connect keepalive
+            - waitQueueMultiple max queue for wait connection pool
             - authSource        associated databse name for authentication
             - authMechanism     only supported "SCRAM-SHA-1"
 ]]
@@ -104,10 +104,11 @@ function clust_meta.new_connect(cfgobj)
         _user = cfgobj.user,
         _pwd = cfgobj.passwd,
         _replica_set = cfgobj.parameter.replicaSet,
-        _socket_timeout = tonumber(cfgobj.parameter.connectTimeoutMS or
-            cfgobj.parameter.socketTimeoutMS) or 1000,
+        _conn_timeout = tonumber(cfgobj.parameter.connectTimeoutMS) or 1000,
+        _rw_timeout = tonumber(cfgobj.parameter.socketTimeoutMS) or 1000,
         _max_pool_size = tonumber(cfgobj.maxPoolSize) or 100,
-        _max_idle_time_ms = tonumber(cfgobj.maxIdleTimeMS) or 60000,
+        _max_wait_queue = tonumber(cfgobj.waitQueueMultiple) or 100,
+        --_max_idle_time_ms = tonumber(cfgobj.maxIdleTimeMS) or 60000,
         _auth_source = cfgobj.authSource or "admin",
         _auth_mechanism = "SCRAM-SHA-1",
     }
@@ -117,6 +118,10 @@ end
 -- create new mongo connect
 function clust_meta_index:connect()
     local conn = qje.mongol:new()
+    local conn_ops = {
+        pool_size = _max_pool_size,
+        backlog = _max_wait_queue,
+    }
     local fhost
     if self._replica_set then   -- for replica
         fhost = self._hosts[1]
@@ -124,15 +129,15 @@ function clust_meta_index:connect()
         local idx = (math.floor(ngx.now() * 1000) % #self._hosts) + 1
         fhost = self._hosts[idx]
     end
-    local ok, err = conn:connect(fhost.host, fhost.port)
+    local ok, err = conn:connect(fhost.host, fhost.port, conn_ops)
     if not ok then
         return nil, err
     end
     -- process reuse
     local times, err = conn:get_reused_times()
     if not times then
-        conn:set_timeout(self._socket_timeout)
-        conn:set_keepalive(self._max_idle_time_ms, self._max_pool_size)
+        conn:set_timeouts(self._conn_timeout,
+            self._rw_timeout, self._rw_timeout)
     end
     -- check master
     local ismst, hosts = conn:ismaster()
@@ -146,8 +151,8 @@ function clust_meta_index:connect()
         end
         local times, err = newconn:get_reused_times()
         if not times then
-            newconn:set_timeout(self._socket_timeout)
-            newconn:set_keepalive(self._max_idle_time_ms, self._max_pool_size)
+            newconn:set_timeouts(self._conn_timeout,
+                self._rw_timeout, self._rw_timeout)
             conn = newconn
         else
             conn = newconn
