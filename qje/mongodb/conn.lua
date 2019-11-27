@@ -73,6 +73,14 @@ function conn_meta.__call(self, name)
     return _mongo_dbref.create(name, cli)
 end
 
+-- release connection and keepalive in pool
+function conn_meta_assit:set_keepalive()
+    local keepalive = self._max_idle_time_ms
+    local cli = rawget(self, "_conn")
+    return cli:set_keepalive(keepalive)
+end
+
+
 -- get database list
 function conn_meta_assit:databases()
     local cli = rawget(self, "_conn")
@@ -108,7 +116,7 @@ function clust_meta.new_connect(cfgobj)
         _rw_timeout = tonumber(cfgobj.parameter.socketTimeoutMS) or 1000,
         _max_pool_size = tonumber(cfgobj.maxPoolSize) or 100,
         _max_wait_queue = tonumber(cfgobj.waitQueueMultiple) or 100,
-        --_max_idle_time_ms = tonumber(cfgobj.maxIdleTimeMS) or 60000,
+        _max_idle_time_ms = tonumber(cfgobj.maxIdleTimeMS) or 60000,
         _auth_source = cfgobj.authSource or "admin",
         _auth_mechanism = "SCRAM-SHA-1",
     }
@@ -119,8 +127,8 @@ end
 function clust_meta_index:connect()
     local conn = qje.mongol:new()
     local conn_ops = {
-        pool_size = _max_pool_size,
-        backlog = _max_wait_queue,
+        pool_size = self._max_pool_size,
+        backlog = self._max_wait_queue,
     }
     local fhost
     if self._replica_set then   -- for replica
@@ -129,15 +137,11 @@ function clust_meta_index:connect()
         local idx = (math.floor(ngx.now() * 1000) % #self._hosts) + 1
         fhost = self._hosts[idx]
     end
+    conn:set_timeouts(self._conn_timeout,
+            self._rw_timeout, self._rw_timeout)
     local ok, err = conn:connect(fhost.host, fhost.port, conn_ops)
     if not ok then
         return nil, err
-    end
-    -- process reuse
-    local times, err = conn:get_reused_times()
-    if not times then
-        conn:set_timeouts(self._conn_timeout,
-            self._rw_timeout, self._rw_timeout)
     end
     -- check master
     local ismst, hosts = conn:ismaster()
@@ -149,22 +153,20 @@ function clust_meta_index:connect()
         if not newconn then
             return nil, err
         end
-        local times, err = newconn:get_reused_times()
-        if not times then
-            newconn:set_timeouts(self._conn_timeout,
-                self._rw_timeout, self._rw_timeout)
-            conn = newconn
-        else
-            conn = newconn
-        end
+        conn = newconn
         -- test connect
         local ismst, hosts = conn:ismaster()
         if ismst == nil then
             return nil, tostring(hosts)
         end
     end
+    -- process reuse
+    local times, err = conn:get_reused_times()
+    if times <= 1 then
+        ngx.log(ngx.DEBUG, "Mongo reuse - "..tostring(times))
+    end
     -- authorization
-    if self._user then
+    if times <= 1 and self._user then
         local authfunc = auth_functions[self._auth_mechanism]
         if not authfunc then
             return nil, "Invalid authorization mechanism"

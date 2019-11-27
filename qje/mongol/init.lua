@@ -43,6 +43,9 @@ function connmethods:getprimary ( searched, crcle )
     elseif r.primary then
         local host, port = parse_host(r.primary)
         local conn = new()
+        if self._inherit_timeouts then
+            self._inherit_timeouts(conn)
+        end
         local ok, err = conn:connect(host, port, self.connops)
         if not ok then
             return nil, "connect failed: "..err..v
@@ -57,6 +60,9 @@ function connmethods:getprimary ( searched, crcle )
                 searched[v] = true
                 local host, port = parse_host(v)
                 local conn = new()
+                if self._inherit_timeouts then
+                    self._inherit_timeouts(conn)
+                end
                 local ok, err = conn:connect(host, port, self.connops)
                 if not ok then
                     return nil, "connect failed: "..err..v
@@ -108,8 +114,12 @@ function connmethods:set_timeouts(connect_timeout, send_timeout, read_timeout)
     if not sock then
         return nil, "not initialized"
     end
-
-    return sock:settimeouts(connect_timeout, send_timeout, read_timeout)
+    self._set_timeouts = function(sock)
+        return sock:settimeouts(connect_timeout, send_timeout, read_timeout)
+    end
+    self._inherit_timeouts = function(newconn)
+        return newconn:set_timeouts(connect_timeout, send_timeout, read_timeout)
+    end
 end
 
 function connmethods:set_keepalive(...)
@@ -135,7 +145,9 @@ function connmethods:connect(host, port, ops)
     self.port = port or self.port
     self.connops = ops
     local sock = self.sock
-
+    if self._set_timeouts then
+        self._set_timeouts(sock)
+    end
     return sock:connect(self.host, self.port, self.connops)
 end
 
