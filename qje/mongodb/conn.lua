@@ -163,7 +163,9 @@ function clust_meta_index:connect()
     -- process reuse
     local times, err = conn:get_reused_times()
     if times <= 1 then
-        ngx.log(ngx.DEBUG, "Mongo reuse - "..tostring(times))
+        if qje and qje.qlog then -- debug info to qje framework
+            qje.qlog.debug("Mongo reuse - "..tostring(times))
+        end
     end
     -- authorization
     if times <= 1 and self._user then
